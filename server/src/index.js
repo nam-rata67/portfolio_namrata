@@ -1,0 +1,28 @@
+import dotenv from 'dotenv';
+import {dirname,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+// Always read the server's own .env, even when launched from a different directory.
+dotenv.config({path:resolve(dirname(fileURLToPath(import.meta.url)),'../.env')});
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import publicRoutes from './routes/publicRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
+import {initStorage} from './services/storage.js';
+import {adminReady} from './middleware/adminAuth.js';
+import {emailConfigured} from './services/mailer.js';
+const app=express();
+app.disable('x-powered-by');app.use(helmet());
+const allowed=(process.env.CLIENT_URL||'http://localhost:5173').split(',').map(s=>s.trim());
+app.use(cors({origin:(origin,cb)=>!origin||allowed.includes(origin)?cb(null,true):cb(new Error('Origin not allowed'))}));
+app.use(express.json({limit:'25kb'}));
+app.use('/api',rateLimit({windowMs:15*60*1000,limit:150,standardHeaders:'draft-7',legacyHeaders:false}));
+app.use('/api',publicRoutes);
+app.use('/api/admin',adminRoutes);
+app.use('/api',(_,res)=>res.status(404).json({error:'API route not found'}));
+const port=Number(process.env.PORT||5000);
+await initStorage();
+if(!adminReady())console.warn('ADMIN NOT CONFIGURED: Set ADMIN_PASSWORD and ADMIN_TOKEN in server/.env.');
+if(!emailConfigured())console.warn('SMTP not configured. Contact messages save to storage, email notifications will not be sent.');
+app.listen(port,()=>console.log(`API ready at http://localhost:${port}/api/health`));

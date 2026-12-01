@@ -1,0 +1,10 @@
+import {Router} from 'express';
+import rateLimit from 'express-rate-limit';
+import {event,health} from '../controllers/analyticsController.js';
+import {contact} from '../controllers/contactController.js';
+const router=Router();
+const contactLimiter=rateLimit({windowMs:60*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false,message:{error:'Too many messages. Try again in an hour.'}});
+router.get('/health',health);
+router.post('/events',event);
+router.post('/contact',contactLimiter,contact);
+export default router;

@@ -1,0 +1,13 @@
+import {Router} from 'express';
+import rateLimit from 'express-rate-limit';
+import {login,testEmail,deleteMessage} from '../controllers/adminController.js';
+import {dashboard} from '../controllers/analyticsController.js';
+import {adminAuth} from '../middleware/adminAuth.js';
+const router=Router();
+const loginLimiter=rateLimit({windowMs:5*60*1000,limit:8,skipSuccessfulRequests:true,standardHeaders:'draft-7',legacyHeaders:false,message:{error:'Too many password attempts. Please retry in 5 minutes.'}});
+router.post('/login',loginLimiter,login);
+router.use(adminAuth);
+router.get('/dashboard',dashboard);
+router.post('/test-email',testEmail);
+router.delete('/messages/:id',deleteMessage);
+export default router;
